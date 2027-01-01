@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>去水印工具 · 图片 / PDF · 本地处理</title>
+<style>
+:root{--bg:#0f172a;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--accent:#2563eb;--accent2:#059669;--line:#e2e8f0;--warn:#fef3c7;--warn-ink:#92400e}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f1f5f9;color:var(--ink)}
+header{background:var(--bg);color:#fff;padding:22px 16px 18px}
+header h1{margin:0;font-size:22px;line-height:1.3}
+header p{margin:8px 0 0;color:#cbd5e1;font-size:14px;line-height:1.6}
+.badge{display:inline-block;background:#1e293b;border:1px solid #334155;color:#a5f3fc;border-radius:999px;padding:3px 10px;font-size:12px;margin:10px 6px 0 0}
+main{max-width:980px;margin:0 auto;padding:16px 12px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(15,23,42,.06)}
+h2{margin:0 0 8px;font-size:18px}
+h3{margin:14px 0 8px;font-size:15px}
+p,li{font-size:14px;line-height:1.7;color:#334155}
+.muted{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tab{flex:1;padding:12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;font-size:15px;font-weight:700;cursor:pointer}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.notice{background:var(--warn);color:var(--warn-ink);border-radius:10px;padding:12px;font-size:13px;line-height:1.6}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{border:0;border-radius:9px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff}
+button.secondary{background:#e2e8f0;color:#0f172a}
+button.green{background:var(--accent2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input[type=file]{width:100%;padding:10px;border:1px dashed #94a3b8;border-radius:10px;background:#f8fafc}
+input[type=range]{width:180px;max-width:60vw}
+label{font-size:13px;color:#475569}
+.canvas-wrap{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;margin-top:12px;touch-action:none}
+canvas{display:block;max-width:100%;height:auto;margin:0 auto}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.toolbar label{display:flex;align-items:center;gap:6px}
+.steps{margin:8px 0 0;padding-left:20px}
+.page-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.page-item{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:#fff}
+.page-item.active{outline:3px solid var(--accent)}
+.page-item canvas{width:100%}
+.page-item div{font-size:12px;text-align:center;margin-top:6px;color:#475569}
+footer{color:#94a3b8;font-size:12px;text-align:center;padding:20px}
+@media(max-width:600px){header h1{font-size:19px}main{padding:12px 8px 40px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>去水印工具</h1>
+  <p>图片 / PDF 去水印，全部在你的浏览器本地处理，不上传服务器。</p>
+  <span class="badge">本地处理 · 不上传</span><span class="badge">Windows / 手机浏览器可用</span><span class="badge">免费 · 无需注册</span>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab active" id="tabImage" type="button">图片去水印</button>
+    <button class="tab" id="tabPdf" type="button">PDF 去水印</button>
+  </div>
+
+  <!-- 图片 -->
+  <section class="card" id="panelImage">
+    <h2>图片去水印</h2>
+    <p class="muted">支持 JPG / PNG / WebP。用法：上传图片 → 用画笔涂抹水印区域 → 点「修复涂抹区域」→ 对比原图 → 下载。</p>
+    <ol class="steps"><li>上传一张图片</li><li>拖动画笔涂抹水印（红色半透明为涂抹区）</li><li>点修复，算法用周围像素填充</li><li>不满意可撤销，重新涂抹</li></ol>
+    <p style="margin-top:12px"><input type="file" id="imgInput" accept="image/jpeg,image/png,image/webp"></p>
+    <div class="toolbar">
+      <label>笔刷 <input type="range" id="brushSize" min="5" max="120" value="30"> <span id="brushVal">30px</span></label>
+      <button type="button" id="btnRepair" disabled>修复涂抹区域</button>
+      <button type="button" class="secondary" id="btnUndoImg" disabled>撤销</button>
+      <button type="button" class="secondary" id="btnClearMask">清除涂抹</button>
+      <button type="button" class="secondary" id="btnCompare">按住对比原图</button>
+      <button type="button" class="green" id="btnDownloadImg" disabled>下载处理后图片</button>
+    </div>
+    <div class="canvas-wrap"><canvas id="imgCanvas"></canvas></div>
+    <p class="muted" id="imgStatus">尚未上传图片。</p>
+  </section>
+
+  <!-- PDF -->
+  <section class="card" id="panelPdf" hidden>
+    <h2>PDF 去水印</h2>
+    <div class="notice"><b>先说局限：</b>本工具主要靠「按页涂抹 + 周围像素修复」去掉可见水印，对文字水印、半透明水印效果较好；对深度嵌入图片、扫描件里和底图融为一体的水印、以及加密 / 有复制限制的 PDF，可能去不干净或无法处理。请只处理你有权处理的文件。</div>
+    <p style="margin-top:12px"><input type="file" id="pdfInput" accept="application/pdf,.pdf"></p>
+    <p class="muted" id="pdfStatus">尚未上传 PDF。上传后会列出每页，点一页进行涂抹修复。</p>
+    <div class="toolbar">
+      <label>笔刷 <input type="range" id="pdfBrushSize" min="5" max="120" value="30"> <span id="pdfBrushVal">30px</span></label>
+      <button type="button" id="btnRepairPdf" disabled>修复当前页涂抹区域</button>
+      <button type="button" class="secondary" id="btnUndoPdf" disabled>撤销本页</button>
+      <button type="button" class="secondary" id="btnClearPdfMask">清除本页涂抹</button>
+      <button type="button" id="btnTryTextWm" disabled>尝试清除浅色文字水印（实验）</button>
+      <button type="button" class="green" id="btnDownloadPdf" disabled>下载处理后 PDF</button>
+    </div>
+    <div class="canvas-wrap"><canvas id="pdfCanvas"></canvas></div>
+    <div class="page-list" id="pageList"></div>
+  </section>
+
+  <section class="card">
+    <h2>使用说明</h2>
+    <ul>
+      <li><b>隐私：</b>文件只在本地浏览器读取和处理，不会上传到任何服务器，关掉页面即清除内存中的文件。</li>
+      <li><b>图片修复原理：</b>把涂抹区当作缺失像素，多轮用周围未涂抹像素的平均色填充，适合纯色 / 渐变 / 简单纹理背景上的水印；复杂图案、人物面部上的水印可能留痕。</li>
+      <li><b>PDF 导出：</b>处理后的每一页以图片形式重新合成 PDF，文字将不再可选、文件可能变大；如需保留可复制文字，请保留原文件。</li>
+      <li><b>手机使用：</b>支持手指涂抹，涂抹时请用一根手指，页面已做防滚动处理。</li>
+      <li><b>Windows 使用：</b>直接用浏览器打开本页，或双击 <code>index.html</code> 即可；PDF 功能需要联网加载解析库一次。</li>
+    </ul>
+  </section>
+</main>
+<footer>去水印工具 · 本地处理 · 请只处理你有权处理的文件</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+(function(){
+'use strict';
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// tabs
+var tabImage=document.getElementById('tabImage'), tabPdf=document.getElementById('tabPdf');
+var panelImage=document.getElementById('panelImage'), panelPdf=document.getElementById('panelPdf');
+tabImage.onclick=function(){tabImage.classList.add('active');tabPdf.classList.remove('active');panelImage.hidden=false;panelPdf.hidden=true;};
+tabPdf.onclick=function(){tabPdf.classList.add('active');tabImage.classList.remove('active');panelPdf.hidden=false;panelImage.hidden=true;};
+
+// ---------- shared inpainting ----------
+function inpaint(canvas, mask){
+  var ctx=canvas.getContext('2d');
+  var w=canvas.width,h=canvas.height;
+  var img=ctx.getImageData(0,0,w,h), d=img.data;
+  // mask: Uint8 1=to fill
+  var filled=new Uint8Array(w*h);
+  for(var i=0;i<w*h;i++) filled[i]=mask[i]?0:1;
+  // iterative diffusion, 120 passes max, radius grows
+  for(var pass=0;pass<160;pass++){
+    var changed=false;
+    for(var y=0;y<h;y++){
+      for(var x=0;x<w;x++){
+        var idx=y*w+x;
+        if(filled[idx]) continue;
+        var r=0,g=0,b=0,a=0,n=0;
+        var nb=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+        for(var k=0;k<nb.length;k++){
+          var nx=x+nb[k][0], ny=y+nb[k][1];
+          if(nx<0||ny<0||nx>=w||ny>=h) continue;
+          var nidx=ny*w+nx;
+          if(!filled[nidx]) continue;
+          var o=nidx*4; r+=d[o];g+=d[o+1];b+=d[o+2];a+=d[o+3];n++;
+        }
+        if(n>0){var o2=idx*4; d[o2]=r/n;d[o2+1]=g/n;d[o2+2]=b/n;d[o2+3]=a/n; filled[idx]=1; changed=true;}
+      }
+    }
+    if(!changed) break;
+  }
+  ctx.putImageData(img,0,0);
+  return true;
+}
+function makePainter(canvas, getMask, setMask, onChange){
+  var drawing=false, last=null;
+  function pos(e){
+    var r=canvas.getBoundingClientRect();
+    var cx,cy;
+    if(e.touches&&e.touches[0]){cx=e.touches[0].clientX;cy=e.touches[0].clientY;}
+    else{cx=e.clientX;cy=e.clientY;}
+    return {x:(cx-r.left)*canvas.width/r.width, y:(cy-r.top)*canvas.height/r.height};
+  }
+  function drawTo(p, size){
+    var mask=getMask(); if(!mask) return;
+    var ctx=canvas.getContext('2d');
+    // paint red overlay + record mask
+    ctx.save(); ctx.globalAlpha=0.45; ctx.fillStyle='#ef4444';
+    ctx.beginPath(); ctx.arc(p.x,p.y,size/2,0,Math.PI*2); ctx.fill(); ctx.restore();
+    var r=Math.ceil(size/2);
+    for(var y=Math.max(0,Math.floor(p.y-r));y<Math.min(canvas.height,Math.ceil(p.y+r));y++){
+      for(var x=Math.max(0,Math.floor(p.x-r));x<Math.min(canvas.width,Math.ceil(p.x+r));x++){
+        var dx=x-p.x, dy=y-p.y;
+        if(dx*dx+dy*dy<=(size/2)*(size/2)) mask[y*canvas.width+x]=1;
+      }
+    }
+    if(last){
+      // interpolate between points
+      var steps=Math.max(1,Math.ceil(Math.hypot(p.x-last.x,p.y-last.y)/(size/4)));
+      for(var i=1;i<steps;i++){var ip={x:last.x+(p.x-last.x)*i/steps,y:last.y+(p.y-last.y)*i/steps}; drawTo(ip,size);}
+    }
+    last=p; onChange&&onChange();
+  }
+  canvas.addEventListener('pointerdown',function(e){if(!getMask())return; e.preventDefault(); drawing=true; last=null; drawTo(pos(e), parseFloat(canvas.dataset.brush||30)); canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointermove',function(e){if(!drawing)return; e.preventDefault(); drawTo(pos(e), parseFloat(canvas.dataset.brush||30));});
+  function end(){drawing=false; last=null;}
+  canvas.addEventListener('pointerup',end); canvas.addEventListener('pointercancel',end);
+  canvas.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+}
+
+// ---------- image ----------
+var imgCanvas=document.getElementById('imgCanvas'), imgCtx=imgCanvas.getContext('2d');
+var imgOriginal=null, imgMask=null, imgHistory=[], imgName='result.png', imgType='image/png';
+var brushSize=document.getElementById('brushSize');
+brushSize.oninput=function(){document.getElementById('brushVal').textContent=brushSize.value+'px'; imgCanvas.dataset.brush=brushSize.value;};
+imgCanvas.dataset.brush='30';
+document.getElementById('imgInput').addEventListener('change',function(e){
+  var f=e.target.files[0]; if(!f) return;
+  var reader=new FileReader();
+  reader.onload=function(){
+    var im=new Image();
+    im.onload=function(){
+      var maxW=1600, scale=Math.min(1, maxW/im.width);
+      imgCanvas.width=Math.round(im.width*scale); imgCanvas.height=Math.round(im.height*scale);
+      imgCtx.drawImage(im,0,0,imgCanvas.width,imgCanvas.height);
+      imgOriginal=imgCtx.getImageData(0,0,imgCanvas.width,imgCanvas.height);
+      imgMask=new Uint8Array(imgCanvas.width*imgCanvas.height);
+      imgHistory=[]; imgName=(f.name.replace(/\.[^.]+$/,'')||'result')+'-clean.png';
+      document.getElementById('imgStatus').textContent='已加载 '+f.name+'（'+imgCanvas.width+'×'+imgCanvas.height+'），请涂抹水印区域。';
+      document.getElementById('btnRepair').disabled=false;
+      document.getElementById('btnDownloadImg').disabled=false;
+    };
+    im.src=reader.result;
+  };
+  reader.readAsDataURL(f);
+});
+function redrawImage(){
+  if(!imgOriginal) return;
+  imgCtx.putImageData(imgOriginal,0,0);
+  // re-apply mask overlay for visibility
+  if(imgMask){
+    imgCtx.save(); imgCtx.globalAlpha=0.45; imgCtx.fillStyle='#ef4444';
+    for(var y=0;y<imgCanvas.height;y++) for(var x=0;x<imgCanvas.width;x++) if(imgMask[y*imgCanvas.width+x]) imgCtx.fillRect(x,y,1,1);
+    imgCtx.restore();
+  }
+}
+makePainter(imgCanvas, function(){return imgMask;}, null, function(){});
+document.getElementById('btnRepair').onclick=function(){
+  if(!imgMask || !imgMask.some(function(v){return v===1;})){alert('请先涂抹水印区域。');return;}
+  imgHistory.push(imgCtx.getImageData(0,0,imgCanvas.width,imgCanvas.height));
+  document.getElementById('btnUndoImg').disabled=false;
+  // restore clean image under mask, then inpaint
+  imgCtx.putImageData(imgOriginal,0,0);
+  // Note: after first repair, imgOriginal should become repaired result for subsequent edits
+  inpaint(imgCanvas, imgMask);
+  imgOriginal=imgCtx.getImageData(0,0,imgCanvas.width,imgCanvas.height);
+  imgMask=new Uint8Array(imgCanvas.width*imgCanvas.height);
+  document.getElementById('imgStatus').textContent='已修复。可用撤销回退，或继续涂抹其他水印。';
+};
+document.getElementById('btnUndoImg').onclick=function(){
+  var prev=imgHistory.pop(); if(!prev) return;
+  imgCtx.putImageData(prev,0,0); imgOriginal=prev; imgMask=new Uint8Array(imgCanvas.width*imgCanvas.height);
+  if(!imgHistory.length) document.getElementById('btnUndoImg').disabled=true;
+};
+document.getElementById('btnClearMask').onclick=function(){
+  if(!imgOriginal) return;
+  imgMask=new Uint8Array(imgCanvas.width*imgCanvas.height);
+  imgCtx.putImageData(imgOriginal,0,0);
+};
+var compareBtn=document.getElementById('btnCompare');
+function showOriginal(){ if(imgOriginal) imgCtx.putImageData(imgOriginal,0,0); }
+compareBtn.addEventListener('pointerdown',function(){ /* current image IS original after repair; compare is handled by undo history - show last history */ var prev=imgHistory[imgHistory.length-1]; if(prev) imgCtx.putImageData(prev,0,0); });
+compareBtn.addEventListener('pointerup',function(){ if(imgOriginal) imgCtx.putImageData(imgOriginal,0,0); });
+document.getElementById('btnDownloadImg').onclick=function(){
+  var a=document.createElement('a'); a.download=imgName; a.href=imgCanvas.toDataURL('image/png'); a.click();
+};
+
+// ---------- PDF ----------
+var pdfCanvas=document.getElementById('pdfCanvas'), pdfCtx=pdfCanvas.getContext('2d');
+var pdfDoc=null, pdfPages=[], pdfCurrent=0, pdfFileName='clean.pdf';
+var pdfBrush=document.getElementById('pdfBrushSize');
+pdfBrush.oninput=function(){document.getElementById('pdfBrushVal').textContent=pdfBrush.value+'px'; pdfCanvas.dataset.brush=pdfBrush.value;};
+pdfCanvas.dataset.brush='30';
+function renderPdfPage(i){
+  var p=pdfPages[i]; if(!p) return;
+  pdfCurrent=i;
+  pdfCanvas.width=p.canvas.width; pdfCanvas.height=p.canvas.height;
+  pdfCtx.drawImage(p.canvas,0,0);
+  // overlay mask
+  pdfCtx.save(); pdfCtx.globalAlpha=0.45; pdfCtx.fillStyle='#ef4444';
+  for(var y=0;y<pdfCanvas.height;y++) for(var x=0;x<pdfCanvas.width;x++) if(p.mask[y*pdfCanvas.width+x]) pdfCtx.fillRect(x,y,1,1);
+  pdfCtx.restore();
+  document.querySelectorAll('.page-item').forEach(function(el,idx){el.classList.toggle('active',idx===i);});
+  document.getElementById('pdfStatus').textContent='正在编辑第 '+(i+1)+' / '+pdfPages.length+' 页。涂抹水印后点修复。';
+}
+makePainter(pdfCanvas, function(){return pdfPages[pdfCurrent]?pdfPages[pdfCurrent].mask:null;}, null, function(){});
+document.getElementById('pdfInput').addEventListener('change',async function(e){
+  var f=e.target.files[0]; if(!f) return;
+  if(typeof pdfjsLib==='undefined'){alert('PDF 解析库未加载，请联网后重试。');return;}
+  document.getElementById('pdfStatus').textContent='正在解析 PDF，请稍候…';
+  try{
+    var buf=await f.arrayBuffer();
+    pdfDoc=await pdfjsLib.getDocument({data:buf}).promise;
+    pdfPages=[]; pdfFileName=(f.name.replace(/\.pdf$/i,'')||'result')+'-clean.pdf';
+    var list=document.getElementById('pageList'); list.innerHTML='';
+    for(var i=1;i<=pdfDoc.numPages;i++){
+      var page=await pdfDoc.getPage(i);
+      var viewport=page.getViewport({scale:1.5});
+      var c=document.createElement('canvas'); c.width=Math.round(viewport.width); c.height=Math.round(viewport.height);
+      await page.render({canvasContext:c.getContext('2d'),viewport:viewport}).promise;
+      var ctx=c.getContext('2d');
+      pdfPages.push({canvas:c, original:ctx.getImageData(0,0,c.width,c.height), mask:new Uint8Array(c.width*c.height), history:[]});
+      var item=document.createElement('div'); item.className='page-item';
+      var thumb=document.createElement('canvas'); thumb.width=150; thumb.height=Math.round(150*c.height/c.width);
+      thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height);
+      var lab=document.createElement('div'); lab.textContent='第 '+i+' 页';
+      item.appendChild(thumb); item.appendChild(lab);
+      (function(idx,el){el.onclick=function(){renderPdfPage(idx);};})(i-1,item);
+      list.appendChild(item);
+    }
+    renderPdfPage(0);
+    document.getElementById('btnRepairPdf').disabled=false;
+    document.getElementById('btnTryTextWm').disabled=false;
+    document.getElementById('btnDownloadPdf').disabled=false;
+    document.getElementById('pdfStatus').textContent='已加载 '+pdfDoc.numPages+' 页。点一页进行涂抹修复。';
+  }catch(err){ document.getElementById('pdfStatus').textContent='PDF 解析失败：'+err.message+'（加密或损坏的 PDF 可能无法处理）'; }
+});
+document.getElementById('btnRepairPdf').onclick=function(){
+  var p=pdfPages[pdfCurrent]; if(!p) return;
+  if(!p.mask.some(function(v){return v===1;})){alert('请先在当前页涂抹水印区域。');return;}
+  p.history.push(pdfCtx.getImageData(0,0,pdfCanvas.width,pdfCanvas.height));
+  document.getElementById('btnUndoPdf').disabled=false;
+  pdfCtx.putImageData(p.original,0,0);
+  inpaint(pdfCanvas, p.mask);
+  p.original=pdfCtx.getImageData(0,0,pdfCanvas.width,pdfCanvas.height);
+  p.canvas.getContext('2d').putImageData(p.original,0,0);
+  p.mask=new Uint8Array(pdfCanvas.width*pdfCanvas.height);
+  renderPdfPage(pdfCurrent);
+  document.getElementById('pdfStatus').textContent='第 '+(pdfCurrent+1)+' 页已修复。';
+};
+document.getElementById('btnUndoPdf').onclick=function(){
+  var p=pdfPages[pdfCurrent]; if(!p) return;
+  var prev=p.history.pop(); if(!prev) return;
+  pdfCtx.putImageData(prev,0,0); p.original=prev; p.canvas.getContext('2d').putImageData(prev,0,0); p.mask=new Uint8Array(pdfCanvas.width*pdfCanvas.height);
+  if(!p.history.length) document.getElementById('btnUndoPdf').disabled=true;
+};
+document.getElementById('btnClearPdfMask').onclick=function(){
+  var p=pdfPages[pdfCurrent]; if(!p) return;
+  p.mask=new Uint8Array(pdfCanvas.width*pdfCanvas.height); renderPdfPage(pdfCurrent);
+};
+document.getElementById('btnTryTextWm').onclick=function(){
+  var p=pdfPages[pdfCurrent]; if(!p) return;
+  // Experimental: inpaint pixels that are light gray / low contrast (common for faint text watermarks)
+  var img=pdfCtx.getImageData(0,0,pdfCanvas.width,pdfCanvas.height), d=img.data;
+  var mask=new Uint8Array(pdfCanvas.width*pdfCanvas.height), found=0;
+  for(var i=0;i<d.length;i+=4){
+    var r=d[i],g=d[i+1],b=d[i+2];
+    var avg=(r+g+b)/3;
+    // faint gray, not near-white background and not dark text
+    if(avg>150 && avg<225 && Math.abs(r-g)<12 && Math.abs(g-b)<12){mask[i/4]=1; found++;}
+  }
+  if(found<50){alert('本页未检测到明显的浅色文字水印，请用画笔涂抹。');return;}
+  p.history.push(pdfCtx.getImageData(0,0,pdfCanvas.width,pdfCanvas.height));
+  document.getElementById('btnUndoPdf').disabled=false;
+  inpaint(pdfCanvas, mask);
+  p.original=pdfCtx.getImageData(0,0,pdfCanvas.width,pdfCanvas.height);
+  p.canvas.getContext('2d').putImageData(p.original,0,0);
+  document.getElementById('pdfStatus').textContent='已尝试清除浅色文字水印（实验功能），请检查效果，不满意可撤销。';
+};
+document.getElementById('btnDownloadPdf').onclick=async function(){
+  if(!pdfPages.length) return;
+  if(typeof PDFLib==='undefined'){alert('PDF 生成库未加载，请联网后重试。');return;}
+  var doc=await PDFLib.PDFDocument.create();
+  for(var i=0;i<pdfPages.length;i++){
+    var c=pdfPages[i].canvas;
+    var dataUrl=c.toDataURL('image/jpeg',0.85);
+    var img=await doc.embedJpg(dataUrl);
+    var page=doc.addPage([img.width,img.height]);
+    page.drawImage(img,{x:0,y:0,width:img.width,height:img.height});
+  }
+  var bytes=await doc.save();
+  var blob=new Blob([bytes],{type:'application/pdf'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=pdfFileName; a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},5000);
+};
+})();
+</script>
+</body>
+</html>
